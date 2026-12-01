@@ -5108,7 +5108,7 @@ var require_formdata = __commonJS({
     var { webidl } = require_webidl();
     var { Blob: Blob2, File: NativeFile } = __require("buffer");
     var File = NativeFile ?? UndiciFile;
-    var FormData4 = class _FormData {
+    var FormData3 = class _FormData {
       constructor(form) {
         if (form !== void 0) {
           throw webidl.errors.conversionFailed({
@@ -5225,8 +5225,8 @@ var require_formdata = __commonJS({
         }
       }
     };
-    FormData4.prototype[Symbol.iterator] = FormData4.prototype.entries;
-    Object.defineProperties(FormData4.prototype, {
+    FormData3.prototype[Symbol.iterator] = FormData3.prototype.entries;
+    Object.defineProperties(FormData3.prototype, {
       [Symbol.toStringTag]: {
         value: "FormData",
         configurable: true
@@ -5250,7 +5250,7 @@ var require_formdata = __commonJS({
       }
       return { name, value };
     }
-    module.exports = { FormData: FormData4 };
+    module.exports = { FormData: FormData3 };
   }
 });
 
@@ -5268,7 +5268,7 @@ var require_body = __commonJS({
       createDeferredPromise,
       fullyReadBody
     } = require_util2();
-    var { FormData: FormData4 } = require_formdata();
+    var { FormData: FormData3 } = require_formdata();
     var { kState } = require_symbols2();
     var { webidl } = require_webidl();
     var { DOMException: DOMException2, structuredClone: structuredClone2 } = require_constants2();
@@ -5497,7 +5497,7 @@ Content-Type: ${value.type || "application/octet-stream"}\r
           if (/multipart\/form-data/.test(contentType)) {
             const headers = {};
             for (const [key, value] of this.headers) headers[key.toLowerCase()] = value;
-            const responseFormData = new FormData4();
+            const responseFormData = new FormData3();
             let busboy;
             try {
               busboy = new Busboy({
@@ -5557,7 +5557,7 @@ Content-Type: ${value.type || "application/octet-stream"}\r
             } catch (err) {
               throw Object.assign(new TypeError(), { cause: err });
             }
-            const formData = new FormData4();
+            const formData = new FormData3();
             for (const [name, value] of entries) {
               formData.append(name, value);
             }
@@ -11952,7 +11952,7 @@ var require_response = __commonJS({
     } = require_constants2();
     var { kState, kHeaders, kGuard, kRealm } = require_symbols2();
     var { webidl } = require_webidl();
-    var { FormData: FormData4 } = require_formdata();
+    var { FormData: FormData3 } = require_formdata();
     var { getGlobalOrigin } = require_global();
     var { URLSerializer } = require_dataURL();
     var { kHeadersList, kConstruct } = require_symbols();
@@ -12248,7 +12248,7 @@ var require_response = __commonJS({
       ReadableStream2
     );
     webidl.converters.FormData = webidl.interfaceConverter(
-      FormData4
+      FormData3
     );
     webidl.converters.URLSearchParams = webidl.interfaceConverter(
       URLSearchParams
@@ -111007,11 +111007,11 @@ var require_form_data = __commonJS({
     var mime = require_mime_types();
     var asynckit = require_asynckit();
     var populate = require_populate();
-    module.exports = FormData4;
-    util3.inherits(FormData4, CombinedStream);
-    function FormData4(options2) {
-      if (!(this instanceof FormData4)) {
-        return new FormData4(options2);
+    module.exports = FormData3;
+    util3.inherits(FormData3, CombinedStream);
+    function FormData3(options2) {
+      if (!(this instanceof FormData3)) {
+        return new FormData3(options2);
       }
       this._overheadLength = 0;
       this._valueLength = 0;
@@ -111022,9 +111022,9 @@ var require_form_data = __commonJS({
         this[option] = options2[option];
       }
     }
-    FormData4.LINE_BREAK = "\r\n";
-    FormData4.DEFAULT_CONTENT_TYPE = "application/octet-stream";
-    FormData4.prototype.append = function(field, value, options2) {
+    FormData3.LINE_BREAK = "\r\n";
+    FormData3.DEFAULT_CONTENT_TYPE = "application/octet-stream";
+    FormData3.prototype.append = function(field, value, options2) {
       options2 = options2 || {};
       if (typeof options2 == "string") {
         options2 = { filename: options2 };
@@ -111044,7 +111044,7 @@ var require_form_data = __commonJS({
       append2(footer);
       this._trackLength(header, value, options2);
     };
-    FormData4.prototype._trackLength = function(header, value, options2) {
+    FormData3.prototype._trackLength = function(header, value, options2) {
       var valueLength = 0;
       if (options2.knownLength != null) {
         valueLength += +options2.knownLength;
@@ -111054,7 +111054,7 @@ var require_form_data = __commonJS({
         valueLength = Buffer.byteLength(value);
       }
       this._valueLength += valueLength;
-      this._overheadLength += Buffer.byteLength(header) + FormData4.LINE_BREAK.length;
+      this._overheadLength += Buffer.byteLength(header) + FormData3.LINE_BREAK.length;
       if (!value || !value.path && !(value.readable && value.hasOwnProperty("httpVersion")) && !(value instanceof Stream2)) {
         return;
       }
@@ -111062,7 +111062,7 @@ var require_form_data = __commonJS({
         this._valuesToMeasure.push(value);
       }
     };
-    FormData4.prototype._lengthRetriever = function(value, callback) {
+    FormData3.prototype._lengthRetriever = function(value, callback) {
       if (value.hasOwnProperty("fd")) {
         if (value.end != void 0 && value.end != Infinity && value.start != void 0) {
           callback(null, value.end + 1 - (value.start ? value.start : 0));
@@ -111089,7 +111089,7 @@ var require_form_data = __commonJS({
         callback("Unknown stream");
       }
     };
-    FormData4.prototype._multiPartHeader = function(field, value, options2) {
+    FormData3.prototype._multiPartHeader = function(field, value, options2) {
       if (typeof options2.header == "string") {
         return options2.header;
       }
@@ -111116,12 +111116,12 @@ var require_form_data = __commonJS({
           header = [header];
         }
         if (header.length) {
-          contents += prop + ": " + header.join("; ") + FormData4.LINE_BREAK;
+          contents += prop + ": " + header.join("; ") + FormData3.LINE_BREAK;
         }
       }
-      return "--" + this.getBoundary() + FormData4.LINE_BREAK + contents + FormData4.LINE_BREAK;
+      return "--" + this.getBoundary() + FormData3.LINE_BREAK + contents + FormData3.LINE_BREAK;
     };
-    FormData4.prototype._getContentDisposition = function(value, options2) {
+    FormData3.prototype._getContentDisposition = function(value, options2) {
       var filename, contentDisposition;
       if (typeof options2.filepath === "string") {
         filename = path15.normalize(options2.filepath).replace(/\\/g, "/");
@@ -111135,7 +111135,7 @@ var require_form_data = __commonJS({
       }
       return contentDisposition;
     };
-    FormData4.prototype._getContentType = function(value, options2) {
+    FormData3.prototype._getContentType = function(value, options2) {
       var contentType = options2.contentType;
       if (!contentType && value.name) {
         contentType = mime.lookup(value.name);
@@ -111150,13 +111150,13 @@ var require_form_data = __commonJS({
         contentType = mime.lookup(options2.filepath || options2.filename);
       }
       if (!contentType && typeof value == "object") {
-        contentType = FormData4.DEFAULT_CONTENT_TYPE;
+        contentType = FormData3.DEFAULT_CONTENT_TYPE;
       }
       return contentType;
     };
-    FormData4.prototype._multiPartFooter = function() {
+    FormData3.prototype._multiPartFooter = function() {
       return function(next) {
-        var footer = FormData4.LINE_BREAK;
+        var footer = FormData3.LINE_BREAK;
         var lastPart = this._streams.length === 0;
         if (lastPart) {
           footer += this._lastBoundary();
@@ -111164,10 +111164,10 @@ var require_form_data = __commonJS({
         next(footer);
       }.bind(this);
     };
-    FormData4.prototype._lastBoundary = function() {
-      return "--" + this.getBoundary() + "--" + FormData4.LINE_BREAK;
+    FormData3.prototype._lastBoundary = function() {
+      return "--" + this.getBoundary() + "--" + FormData3.LINE_BREAK;
     };
-    FormData4.prototype.getHeaders = function(userHeaders) {
+    FormData3.prototype.getHeaders = function(userHeaders) {
       var header;
       var formHeaders = {
         "content-type": "multipart/form-data; boundary=" + this.getBoundary()
@@ -111179,16 +111179,16 @@ var require_form_data = __commonJS({
       }
       return formHeaders;
     };
-    FormData4.prototype.setBoundary = function(boundary) {
+    FormData3.prototype.setBoundary = function(boundary) {
       this._boundary = boundary;
     };
-    FormData4.prototype.getBoundary = function() {
+    FormData3.prototype.getBoundary = function() {
       if (!this._boundary) {
         this._generateBoundary();
       }
       return this._boundary;
     };
-    FormData4.prototype.getBuffer = function() {
+    FormData3.prototype.getBuffer = function() {
       var dataBuffer = new Buffer.alloc(0);
       var boundary = this.getBoundary();
       for (var i = 0, len = this._streams.length; i < len; i++) {
@@ -111199,20 +111199,20 @@ var require_form_data = __commonJS({
             dataBuffer = Buffer.concat([dataBuffer, Buffer.from(this._streams[i])]);
           }
           if (typeof this._streams[i] !== "string" || this._streams[i].substring(2, boundary.length + 2) !== boundary) {
-            dataBuffer = Buffer.concat([dataBuffer, Buffer.from(FormData4.LINE_BREAK)]);
+            dataBuffer = Buffer.concat([dataBuffer, Buffer.from(FormData3.LINE_BREAK)]);
           }
         }
       }
       return Buffer.concat([dataBuffer, Buffer.from(this._lastBoundary())]);
     };
-    FormData4.prototype._generateBoundary = function() {
+    FormData3.prototype._generateBoundary = function() {
       var boundary = "--------------------------";
       for (var i = 0; i < 24; i++) {
         boundary += Math.floor(Math.random() * 10).toString(16);
       }
       this._boundary = boundary;
     };
-    FormData4.prototype.getLengthSync = function() {
+    FormData3.prototype.getLengthSync = function() {
       var knownLength = this._overheadLength + this._valueLength;
       if (this._streams.length) {
         knownLength += this._lastBoundary().length;
@@ -111222,14 +111222,14 @@ var require_form_data = __commonJS({
       }
       return knownLength;
     };
-    FormData4.prototype.hasKnownLength = function() {
+    FormData3.prototype.hasKnownLength = function() {
       var hasKnownLength = true;
       if (this._valuesToMeasure.length) {
         hasKnownLength = false;
       }
       return hasKnownLength;
     };
-    FormData4.prototype.getLength = function(cb) {
+    FormData3.prototype.getLength = function(cb) {
       var knownLength = this._overheadLength + this._valueLength;
       if (this._streams.length) {
         knownLength += this._lastBoundary().length;
@@ -111249,7 +111249,7 @@ var require_form_data = __commonJS({
         cb(null, knownLength);
       });
     };
-    FormData4.prototype.submit = function(params, cb) {
+    FormData3.prototype.submit = function(params, cb) {
       var request3, options2, defaults2 = { method: "post" };
       if (typeof params == "string") {
         params = parseUrl2(params);
@@ -111294,14 +111294,14 @@ var require_form_data = __commonJS({
       }.bind(this));
       return request3;
     };
-    FormData4.prototype._error = function(err) {
+    FormData3.prototype._error = function(err) {
       if (!this.error) {
         this.error = err;
         this.pause();
         this.emit("error", err);
       }
     };
-    FormData4.prototype.toString = function() {
+    FormData3.prototype.toString = function() {
       return "[object FormData]";
     };
   }
@@ -115595,9 +115595,6 @@ var {
 } = puppeteer2;
 var puppeteer_default = puppeteer2;
 
-// src/main.ts
-var import_form_data2 = __toESM(require_form_data(), 1);
-
 // node_modules/axios/lib/helpers/bind.js
 function bind2(fn, thisArg) {
   return function wrap2() {
@@ -118897,8 +118894,8 @@ var Urls = /* @__PURE__ */ ((Urls2) => {
   Urls2["API"] = "https://portal-api.cfx.re/v1/";
   Urls2["SSO"] = "auth/discourse?return=";
   Urls2["REUPLOAD"] = "assets/{id}/re-upload";
-  Urls2["UPLOAD_CHUNK"] = "assets/{id}/versions/{version_id}/upload-chunk";
-  Urls2["COMPLETE_UPLOAD"] = "assets/{id}/versions/{version_id}/complete-upload";
+  Urls2["BEGIN_UPLOAD"] = "assets/{id}/versions/{version_id}/upload";
+  Urls2["FINALIZE_UPLOAD"] = "assets/{id}/versions/{version_id}/upload/finalize";
   Urls2["ASSET_DETAIL"] = "assets/{id}";
   Urls2["DELETE_VERSION"] = "assets/{id}/versions/{version_id}";
   return Urls2;
@@ -119205,11 +119202,7 @@ async function run() {
     const makeZip = core2.getInput("makeZip").toLowerCase() === "true";
     const skipUpload = core2.getInput("skipUpload").toLowerCase() === "true";
     const deleteOlderVersions = core2.getInput("deleteOlderVersions").toLowerCase() === "true";
-    const chunkSize = parseInt(core2.getInput("chunkSize"));
     const maxRetries = parseInt(core2.getInput("maxRetries"));
-    if (isNaN(chunkSize)) {
-      throw new Error("Invalid chunk size. Must be a number.");
-    }
     if (isNaN(maxRetries)) {
       throw new Error("Invalid max retries. Must be a number.");
     }
@@ -119243,7 +119236,6 @@ async function run() {
     const uploadedVersionId = await uploadZip(
       zipPath,
       assetId,
-      chunkSize,
       cookies,
       beta,
       version,
@@ -119358,27 +119350,18 @@ async function getZipPath(assetName, zipPath, makeZip) {
   deleteIfExists(".vscode/");
   return zipAsset(assetName);
 }
-async function startReupload(zipPath, assetId, chunkSize, cookies, beta, version, changelog) {
-  const stats = statSync3(zipPath);
-  const totalSize = stats.size;
+async function startReupload(zipPath, assetId, cookies, beta, version, changelog) {
   const originalFileName = basename4(zipPath);
-  const chunkCount = Math.ceil(totalSize / chunkSize);
   core2.info("Starting upload ...");
-  core2.debug(`Total size: ${totalSize}`);
   core2.debug(`Original file name: ${originalFileName}`);
-  core2.debug(`Chunk size: ${chunkSize}`);
-  core2.debug(`Chunk count: ${chunkCount}`);
   core2.debug(`Beta: ${beta}`);
   core2.debug(`Version: ${version}`);
   core2.debug(`Changelog: ${changelog}`);
   const reUploadResponse = await axios_default.post(
     getUrl("REUPLOAD", { id: assetId }),
     {
-      chunk_count: chunkCount,
-      chunk_size: chunkSize,
       name: originalFileName,
       original_file_name: originalFileName,
-      total_size: totalSize,
       release_candidate: beta,
       version,
       changelog
@@ -119389,7 +119372,7 @@ async function startReupload(zipPath, assetId, chunkSize, cookies, beta, version
       }
     }
   );
-  if (reUploadResponse.data.errors !== null) {
+  if (reUploadResponse.data.errors) {
     core2.debug(JSON.stringify(reUploadResponse.data.errors));
     throw new Error(
       "Failed to re-upload file. See debug logs for more information."
@@ -119397,48 +119380,65 @@ async function startReupload(zipPath, assetId, chunkSize, cookies, beta, version
   }
   return [reUploadResponse.data.asset_id, reUploadResponse.data.version_id];
 }
-async function uploadZip(zipPath, assetId, chunkSize, cookies, beta, version, changelog) {
+async function uploadZip(zipPath, assetId, cookies, beta, version, changelog) {
   const [assetIdReupload, versionId] = await startReupload(
     zipPath,
     assetId,
-    chunkSize,
     cookies,
     beta,
     version,
     changelog
   );
-  let chunkIndex = 0;
-  const stats = statSync3(zipPath);
-  const totalSize = stats.size;
-  const chunkCount = Math.ceil(totalSize / chunkSize);
-  const stream4 = createReadStream3(zipPath, { highWaterMark: chunkSize });
-  for await (const chunk of stream4) {
-    const form = new import_form_data2.default();
-    form.append("chunk_id", chunkIndex);
-    form.append("chunk", chunk, {
-      filename: "blob",
-      contentType: "application/octet-stream"
-    });
-    await axios_default.post(
-      getUrl("UPLOAD_CHUNK", { id: assetIdReupload, version_id: versionId }),
-      form,
-      {
-        headers: {
-          ...form.getHeaders(),
-          Cookie: cookies
-        }
+  const size = statSync3(zipPath).size;
+  core2.debug(`Total size: ${size}`);
+  const beginResponse = await axios_default.post(
+    getUrl("BEGIN_UPLOAD", { id: assetIdReupload, version_id: versionId }),
+    { size },
+    {
+      headers: {
+        Cookie: cookies
       }
-    );
-    core2.info(`Uploaded chunk ${chunkIndex + 1}/${chunkCount}`);
-    chunkIndex++;
+    }
+  );
+  const { parts } = beginResponse.data;
+  const uploadedParts = [];
+  for (const part of parts) {
+    uploadedParts.push(await uploadPart(zipPath, part));
+    core2.info(`Uploaded part ${uploadedParts.length}/${parts.length}`);
   }
-  await completeUpload(assetIdReupload, versionId, cookies);
+  await finalizeUpload(assetIdReupload, versionId, uploadedParts, cookies);
   return versionId;
 }
-async function completeUpload(assetId, versionId, cookies) {
+async function uploadPart(zipPath, part) {
+  const { part_number, url: url2, byte_range_start, byte_range_end } = part;
+  const response = await axios_default.put(
+    url2,
+    createReadStream3(zipPath, {
+      start: byte_range_start,
+      end: byte_range_end - 1
+      // createReadStream's end is inclusive
+    }),
+    {
+      headers: {
+        "Content-Length": byte_range_end - byte_range_start,
+        "Content-Type": false
+        // The presigned URL expects no content type
+      },
+      maxBodyLength: Infinity,
+      maxRedirects: 0
+      // Following redirects would buffer the whole part
+    }
+  );
+  const etag = response.headers.etag;
+  if (!etag) {
+    throw new Error(`Failed to upload part ${part_number}: no ETag returned.`);
+  }
+  return { part_number, etag };
+}
+async function finalizeUpload(assetId, versionId, uploadedParts, cookies) {
   await axios_default.post(
-    getUrl("COMPLETE_UPLOAD", { id: assetId, version_id: versionId }),
-    {},
+    getUrl("FINALIZE_UPLOAD", { id: assetId, version_id: versionId }),
+    { uploaded_parts: uploadedParts },
     {
       headers: {
         Cookie: cookies
