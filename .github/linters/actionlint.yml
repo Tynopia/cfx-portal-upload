@@ -1,0 +1,6 @@
+---
+paths:
+  .github/workflows/**/*.yml:
+    ignore:
+      # The actionlint version bundled with super-linter v7 predates node24
+      - 'invalid runner name "node24"'

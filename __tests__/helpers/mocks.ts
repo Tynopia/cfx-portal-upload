@@ -12,6 +12,7 @@ export const coreMock = {
 export const axiosMock = {
   post: jest.fn(),
   get: jest.fn(),
+  put: jest.fn(),
   delete: jest.fn(),
   isAxiosError: jest.fn()
 }
