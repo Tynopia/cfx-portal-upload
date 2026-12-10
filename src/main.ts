@@ -1,12 +1,17 @@
 import * as core from '@actions/core'
 import puppeteer from 'puppeteer'
 import type { Browser, Page } from 'puppeteer'
-import FormData from 'form-data'
 import axios from 'axios'
 
 import { createReadStream, statSync } from 'fs'
 import { basename } from 'path'
-import { ReUploadResponse, SSOResponseBody } from './types.js'
+import {
+  BeginUploadResponse,
+  ReUploadResponse,
+  SSOResponseBody,
+  UploadedPart,
+  UploadPart
+} from './types.js'
 import {
   deleteIfExists,
   resolveAssetId,
@@ -48,12 +53,7 @@ export async function run(): Promise<void> {
     const deleteOlderVersions =
       core.getInput('deleteOlderVersions').toLowerCase() === 'true'
 
-    const chunkSize = parseInt(core.getInput('chunkSize'))
     const maxRetries = parseInt(core.getInput('maxRetries'))
-
-    if (isNaN(chunkSize)) {
-      throw new Error('Invalid chunk size. Must be a number.')
-    }
 
     if (isNaN(maxRetries)) {
       throw new Error('Invalid max retries. Must be a number.')
@@ -99,7 +99,6 @@ export async function run(): Promise<void> {
     const uploadedVersionId = await uploadZip(
       zipPath,
       assetId,
-      chunkSize,
       cookies,
       beta,
       version,
@@ -320,37 +319,29 @@ async function getZipPath(
 }
 
 /**
- * Starts the re-upload process by uploading the asset in chunks.
+ * Starts the re-upload process by creating a new version of the asset.
  * @param zipPath
  * @param assetId
- * @param chunkSize
  * @param cookies
  * @param beta
  * @param version
  * @param changelog
- * @returns {Promise<[number, number]>} Resolves when the re-upload process is initiated successfully.
+ * @returns {Promise<[number, number]>} Resolves with the asset ID and the new version ID.
  * @throws If the re-upload fails due to errors in the response.
  */
 async function startReupload(
   zipPath: string,
   assetId: string,
-  chunkSize: number,
   cookies: string,
   beta: boolean,
   version: string,
   changelog: string
 ): Promise<[number, number]> {
-  const stats = statSync(zipPath)
-  const totalSize = stats.size
   const originalFileName = basename(zipPath)
-  const chunkCount = Math.ceil(totalSize / chunkSize)
 
   core.info('Starting upload ...')
 
-  core.debug(`Total size: ${totalSize}`)
   core.debug(`Original file name: ${originalFileName}`)
-  core.debug(`Chunk size: ${chunkSize}`)
-  core.debug(`Chunk count: ${chunkCount}`)
   core.debug(`Beta: ${beta}`)
   core.debug(`Version: ${version}`)
   core.debug(`Changelog: ${changelog}`)
@@ -358,12 +349,8 @@ async function startReupload(
   const reUploadResponse = await axios.post<ReUploadResponse>(
     getUrl('REUPLOAD', { id: assetId }),
     {
-      chunk_count: chunkCount,
-      chunk_size: chunkSize,
       name: originalFileName,
       original_file_name: originalFileName,
-      total_size: totalSize,
-
       release_candidate: beta,
       version: version,
       changelog: changelog
@@ -375,7 +362,7 @@ async function startReupload(
     }
   )
 
-  if (reUploadResponse.data.errors !== null) {
+  if (reUploadResponse.data.errors) {
     core.debug(JSON.stringify(reUploadResponse.data.errors))
     throw new Error(
       'Failed to re-upload file. See debug logs for more information.'
@@ -386,10 +373,10 @@ async function startReupload(
 }
 
 /**
- * Uploads a zip file in chunks to the specified asset.
+ * Uploads a zip file to the specified asset. The portal decides how the file is
+ * split and returns a presigned URL for each part.
  * @param zipPath
  * @param assetId
- * @param chunkSize.
  * @param cookies
  * @param beta
  * @param version
@@ -400,7 +387,6 @@ async function startReupload(
 async function uploadZip(
   zipPath: string,
   assetId: string,
-  chunkSize: number,
   cookies: string,
   beta: boolean,
   version: string,
@@ -409,65 +395,95 @@ async function uploadZip(
   const [assetIdReupload, versionId] = await startReupload(
     zipPath,
     assetId,
-    chunkSize,
     cookies,
     beta,
     version,
     changelog
   )
 
-  let chunkIndex = 0
+  const size = statSync(zipPath).size
+  core.debug(`Total size: ${size}`)
 
-  const stats = statSync(zipPath)
-  const totalSize = stats.size
-  const chunkCount = Math.ceil(totalSize / chunkSize)
-
-  const stream = createReadStream(zipPath, { highWaterMark: chunkSize })
-
-  for await (const chunk of stream) {
-    const form = new FormData()
-    form.append('chunk_id', chunkIndex)
-    form.append('chunk', chunk, {
-      filename: 'blob',
-      contentType: 'application/octet-stream'
-    })
-
-    await axios.post(
-      getUrl('UPLOAD_CHUNK', { id: assetIdReupload, version_id: versionId }),
-      form,
-      {
-        headers: {
-          ...form.getHeaders(),
-          Cookie: cookies
-        }
+  const beginResponse = await axios.post<BeginUploadResponse>(
+    getUrl('BEGIN_UPLOAD', { id: assetIdReupload, version_id: versionId }),
+    { size },
+    {
+      headers: {
+        Cookie: cookies
       }
-    )
+    }
+  )
 
-    core.info(`Uploaded chunk ${chunkIndex + 1}/${chunkCount}`)
+  const { parts } = beginResponse.data
+  const uploadedParts: UploadedPart[] = []
 
-    chunkIndex++
+  for (const part of parts) {
+    uploadedParts.push(await uploadPart(zipPath, part))
+
+    core.info(`Uploaded part ${uploadedParts.length}/${parts.length}`)
   }
 
-  await completeUpload(assetIdReupload, versionId, cookies)
+  await finalizeUpload(assetIdReupload, versionId, uploadedParts, cookies)
 
   return versionId
+}
+
+/**
+ * Uploads one part of the zip file to its presigned URL.
+ * The portal cookies must not be sent, the URL points to the storage backend.
+ * @param zipPath
+ * @param part
+ * @returns {Promise<UploadedPart>} Resolves with the part number and its ETag.
+ * @throws If the storage backend does not return an ETag.
+ */
+async function uploadPart(
+  zipPath: string,
+  part: UploadPart
+): Promise<UploadedPart> {
+  const { part_number, url, byte_range_start, byte_range_end } = part
+
+  const response = await axios.put(
+    url,
+    createReadStream(zipPath, {
+      start: byte_range_start,
+      end: byte_range_end - 1 // createReadStream's end is inclusive
+    }),
+    {
+      headers: {
+        'Content-Length': byte_range_end - byte_range_start,
+        'Content-Type': false // The presigned URL expects no content type
+      },
+      maxBodyLength: Infinity,
+      maxRedirects: 0 // Following redirects would buffer the whole part
+    }
+  )
+
+  const etag = response.headers.etag as string | undefined
+
+  if (!etag) {
+    throw new Error(`Failed to upload part ${part_number}: no ETag returned.`)
+  }
+
+  return { part_number, etag }
 }
 
 /**
  * Completes the upload process.
  * @param assetId
  * @param versionId
+ * @param uploadedParts
  * @param cookies
  * @returns {Promise<void>} Resolves when the upload is complete.
  */
-async function completeUpload(
+async function finalizeUpload(
   assetId: number,
   versionId: number,
+  uploadedParts: UploadedPart[],
   cookies: string
 ): Promise<void> {
   await axios.post(
-    getUrl('COMPLETE_UPLOAD', { id: assetId, version_id: versionId }),
-    {},
+    getUrl('FINALIZE_UPLOAD', { id: assetId, version_id: versionId }),
+    { uploaded_parts: uploadedParts },
     {
       headers: {
         Cookie: cookies

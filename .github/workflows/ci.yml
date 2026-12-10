@@ -81,9 +81,11 @@ jobs:
             exit 0
           fi
 
-          echo "tag=${tag}" >> "$GITHUB_OUTPUT"
-          echo "version=${tag#v}" >> "$GITHUB_OUTPUT"
-          echo "should_upload=true" >> "$GITHUB_OUTPUT"
+          {
+            echo "tag=${tag}"
+            echo "version=${tag#v}"
+            echo "should_upload=true"
+          } >> "$GITHUB_OUTPUT"
 
       - name: Update Test Asset Version
         id: update-test-version

@@ -45,9 +45,10 @@ inputs:
     description: 'Skip the upload and only go through the login process'
     required: false
   chunkSize:
-    description: 'The chunk size to split the file into'
+    description: 'Ignored, the portal now decides how the file is split'
+    deprecationMessage:
+      'chunkSize is ignored, the portal now decides how the file is split.'
     required: false
-    default: 2097152
 
 runs:
   using: node24

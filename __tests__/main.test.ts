@@ -25,18 +25,6 @@ const fsMock = {
   createReadStream: jest.fn()
 }
 
-function mockEmptyUpload(): void {
-  fsMock.statSync.mockReturnValue({ size: 0 })
-  fsMock.createReadStream.mockReturnValue({
-    [Symbol.asyncIterator]: () => ({
-      next: async () => {
-        await Promise.resolve()
-        return { done: true, value: undefined }
-      }
-    })
-  })
-}
-
 registerCoreMock()
 registerAxiosMock()
 jest.unstable_mockModule('../src/utils.js', () => utilsMock)
@@ -74,7 +62,7 @@ describe('main', () => {
     resetPackageMocks()
     Object.values(utilsMock).forEach(mock => mock.mockReset())
     Object.values(fsMock).forEach(mock => mock.mockReset())
-    mockEmptyUpload()
+    fsMock.statSync.mockReturnValue({ size: 0 })
 
     pageMock = {
       goto: jest.fn(),
@@ -95,8 +83,6 @@ describe('main', () => {
     ;(utils.preparePuppeteer as jest.Mock).mockResolvedValue('/chrome')
     ;(core.getInput as jest.Mock).mockImplementation((name: string) => {
       switch (name) {
-        case 'chunkSize':
-          return '1024'
         case 'maxRetries':
           return '3'
         case 'makeZip':
@@ -117,23 +103,119 @@ describe('main', () => {
     })
   })
 
-  it('should fail if chunkSize is not a number', async () => {
+  it('should upload each part and finalize with the returned etags', async () => {
     ;(core.getInput as jest.Mock).mockImplementation((name: string) => {
-      if (name === 'chunkSize') return 'invalid'
-      return ''
+      switch (name) {
+        case 'assetId':
+          return '123'
+        case 'zipPath':
+          return 'test.zip'
+        case 'maxRetries':
+          return '1'
+        default:
+          return ''
+      }
     })
+
+    pageMock.evaluate.mockResolvedValueOnce({ url: 'https://forum-redirect' })
+    fsMock.statSync.mockReturnValue({ size: 15 })
+    ;(axios.post as jest.Mock)
+      .mockResolvedValueOnce({ data: { asset_id: 123, version_id: 456 } })
+      .mockResolvedValueOnce({
+        data: {
+          parts: [
+            {
+              part_number: 1,
+              url: 'https://storage/1',
+              byte_range_start: 0,
+              byte_range_end: 10
+            },
+            {
+              part_number: 2,
+              url: 'https://storage/2',
+              byte_range_start: 10,
+              byte_range_end: 15
+            }
+          ]
+        }
+      })
+      .mockResolvedValueOnce({ data: {} })
+    ;(axios.put as jest.Mock)
+      .mockResolvedValueOnce({ headers: { etag: '"a"' } })
+      .mockResolvedValueOnce({ headers: { etag: '"b"' } })
+
+    await main.run()
+
+    expect(core.setFailed).not.toHaveBeenCalled()
+    expect(axios.post).toHaveBeenNthCalledWith(
+      2,
+      'https://api/BEGIN_UPLOAD',
+      { size: 15 },
+      expect.anything()
+    )
+    expect(fsMock.createReadStream).toHaveBeenNthCalledWith(1, 'test.zip', {
+      start: 0,
+      end: 9
+    })
+    expect(fsMock.createReadStream).toHaveBeenNthCalledWith(2, 'test.zip', {
+      start: 10,
+      end: 14
+    })
+    expect(axios.post).toHaveBeenNthCalledWith(
+      3,
+      'https://api/FINALIZE_UPLOAD',
+      {
+        uploaded_parts: [
+          { part_number: 1, etag: '"a"' },
+          { part_number: 2, etag: '"b"' }
+        ]
+      },
+      expect.anything()
+    )
+  })
+
+  it('should not finalize if a part returns no etag', async () => {
+    ;(core.getInput as jest.Mock).mockImplementation((name: string) => {
+      switch (name) {
+        case 'assetId':
+          return '123'
+        case 'zipPath':
+          return 'test.zip'
+        case 'maxRetries':
+          return '1'
+        default:
+          return ''
+      }
+    })
+
+    pageMock.evaluate.mockResolvedValueOnce({ url: 'https://forum-redirect' })
+    ;(axios.post as jest.Mock)
+      .mockResolvedValueOnce({ data: { asset_id: 123, version_id: 456 } })
+      .mockResolvedValueOnce({
+        data: {
+          parts: [
+            {
+              part_number: 1,
+              url: 'https://storage/1',
+              byte_range_start: 0,
+              byte_range_end: 10
+            }
+          ]
+        }
+      })
+    ;(axios.put as jest.Mock).mockResolvedValueOnce({ headers: {} })
 
     await main.run()
 
     expect(core.setFailed).toHaveBeenCalledWith(
-      'Invalid chunk size. Must be a number.'
+      'Failed to upload part 1: no ETag returned.'
     )
+    expect(axios.post).toHaveBeenCalledTimes(2)
   })
 
   it('should fail if maxRetries is not a number', async () => {
     ;(core.getInput as jest.Mock).mockImplementation((name: string) => {
       if (name === 'maxRetries') return 'invalid'
-      if (name === 'chunkSize') return '1024'
       return ''
     })
 
@@ -153,8 +235,6 @@ describe('main', () => {
           return 'test.zip'
         case 'beta':
           return 'true'
-        case 'chunkSize':
-          return '1024'
         case 'maxRetries':
           return '1'
         default:
@@ -168,7 +248,7 @@ describe('main', () => {
     ;(utils.getChangelog as jest.Mock).mockReturnValue('test changelog')
     ;(fs.statSync as jest.Mock).mockReturnValue({ size: 0 })
     ;(axios.post as jest.Mock).mockResolvedValue({
-      data: { asset_id: 123, version_id: 456, errors: null }
+      data: { asset_id: 123, version_id: 456, errors: null, parts: [] }
     })
 
     await main.run()
@@ -189,8 +269,6 @@ describe('main', () => {
           return 'test.zip'
         case 'cookie':
           return 'test-cookie'
-        case 'chunkSize':
-          return '1024'
         case 'maxRetries':
           return '1'
         default:
@@ -206,20 +284,15 @@ describe('main', () => {
       data: {
         asset_id: 123,
         version_id: 456,
-        errors: null
+        errors: null,
+        parts: []
       }
     })
     ;(fs.statSync as jest.Mock).mockReturnValue({ size: 2048 })
-    ;(fs.createReadStream as jest.Mock).mockReturnValue({
-      [Symbol.asyncIterator]: async function* () {
-        await Promise.resolve()
-        yield Buffer.from('chunk1')
-        yield Buffer.from('chunk2')
-      }
-    })
 
     await main.run()
 
+    expect(core.setFailed).not.toHaveBeenCalled()
     expect(utils.preparePuppeteer).toHaveBeenCalled()
     expect(puppeteer.launch as jest.Mock).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -245,8 +318,6 @@ describe('main', () => {
           return 'test.zip'
         case 'cookie':
           return 'test-cookie'
-        case 'chunkSize':
-          return '1024'
         case 'maxRetries':
           return '1'
         default:
@@ -263,7 +334,8 @@ describe('main', () => {
       data: {
         asset_id: 789,
         version_id: 101,
-        errors: null
+        errors: null,
+        parts: []
       }
     })
 
@@ -285,8 +357,6 @@ describe('main', () => {
           return '123'
         case 'zipPath':
           return 'provided.zip'
-        case 'chunkSize':
-          return '1024'
         case 'maxRetries':
           return '1'
         default:
@@ -298,7 +368,7 @@ describe('main', () => {
     pageMock.url.mockReturnValue('https://portal.cfx.re')
     ;(utils.getFxManifestVersion as jest.Mock).mockReturnValue('1.0.0')
     ;(axios.post as jest.Mock).mockResolvedValue({
-      data: { asset_id: 123, version_id: 456, errors: null }
+      data: { asset_id: 123, version_id: 456, errors: null, parts: [] }
     })
 
     await main.run()
@@ -318,8 +388,6 @@ describe('main', () => {
           return 'test.zip'
         case 'cookie':
           return 'test-cookie'
-        case 'chunkSize':
-          return '1024'
         case 'maxRetries':
           return '1'
         case 'deleteOlderVersions':
@@ -341,7 +409,8 @@ describe('main', () => {
       data: {
         asset_id: 123,
         version_id: 456,
-        errors: null
+        errors: null,
+        parts: []
       }
     })
     ;(utils.getAssetVersions as jest.Mock).mockResolvedValue([
@@ -376,8 +445,6 @@ describe('main', () => {
             return 'test.zip'
           case 'cookie':
             return 'test-cookie'
-          case 'chunkSize':
-            return '1024'
           case 'maxRetries':
             return '1'
           case 'deleteOlderVersions':
@@ -399,7 +466,8 @@ describe('main', () => {
         data: {
           asset_id: 123,
           version_id: 456,
-          errors: null
+          errors: null,
+          parts: []
         }
       })
       ;(utils.getAssetVersions as jest.Mock)
@@ -441,8 +509,6 @@ describe('main', () => {
           return 'test.zip'
         case 'cookie':
           return 'test-cookie'
-        case 'chunkSize':
-          return '1024'
         case 'maxRetries':
           return '1'
         case 'deleteOlderVersions':
@@ -464,7 +530,8 @@ describe('main', () => {
       data: {
         asset_id: 123,
         version_id: 456,
-        errors: null
+        errors: null,
+        parts: []
       }
     })
     ;(utils.getAssetVersions as jest.Mock).mockResolvedValue([
@@ -492,7 +559,6 @@ describe('main', () => {
   it('should skip upload if skipUpload is true', async () => {
     ;(core.getInput as jest.Mock).mockImplementation((name: string) => {
       if (name === 'skipUpload') return 'true'
-      if (name === 'chunkSize') return '1024'
       if (name === 'maxRetries') return '1'
       return ''
     })
@@ -509,7 +575,6 @@ describe('main', () => {
 
   it('should handle axios errors gracefully', async () => {
     ;(core.getInput as jest.Mock).mockImplementation((name: string) => {
-      if (name === 'chunkSize') return '1024'
       if (name === 'maxRetries') return '1'
       if (name === 'assetId') return '123'
       if (name === 'zipPath') return 'test.zip'
